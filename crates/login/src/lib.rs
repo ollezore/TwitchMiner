@@ -20,7 +20,7 @@ pub fn run(url: &str) -> anyhow::Result<()> {
     // Fresh profile each time so a different account can be chosen.
     let mut ctx = wry::WebContext::new(Some(std::env::temp_dir().join("drops-miner-login")));
     let nav_proxy = proxy.clone();
-    let _webview = WebViewBuilder::new_with_web_context(&mut ctx)
+    let builder = WebViewBuilder::new_with_web_context(&mut ctx)
         .with_url(url)
         .with_navigation_handler(move |u| {
             if let Some(pos) = u.find("access_token=") {
@@ -34,8 +34,17 @@ pub fn run(url: &str) -> anyhow::Result<()> {
                 }
             }
             true
-        })
-        .build(&window)?;
+        });
+    // Linux: build(&window) works only on X11; GTK container works on Wayland too.
+    #[cfg(target_os = "linux")]
+    let _webview = {
+        use tao::platform::unix::WindowExtUnix;
+        use wry::WebViewBuilderExtUnix;
+        let vbox = window.default_vbox().ok_or_else(|| anyhow::anyhow!("no GTK vbox"))?;
+        builder.build_gtk(vbox)?
+    };
+    #[cfg(not(target_os = "linux"))]
+    let _webview = builder.build(&window)?;
 
     event_loop.run(move |event, _, flow| {
         *flow = ControlFlow::Wait;

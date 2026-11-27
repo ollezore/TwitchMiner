@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Drops Miner
+Comment=Twitch + Kick Drops Miner
+Comment[ru]=Добыча дропов Twitch и Kick
+Exec=drops-miner
+Icon=drops-miner
+Categories=Utility;Network;
+Terminal=false
+StartupWMClass=drops-miner

@@ -1,0 +1,155 @@
+# Сборка релиза: тег vX.Y.Z → установщики Windows (setup.exe, .msi, portable .zip)
+# и Linux (AppImage, .deb, .rpm, Arch .pkg.tar.zst, Flatpak) в GitHub Release этого тега.
+# Ручной запуск (workflow_dispatch) только собирает артефакты, релиз не трогает.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - name: Версия
+        shell: bash
+        run: echo "VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" >> $GITHUB_ENV
+      - run: cargo build --release --locked -p drops-miner
+      - name: Установщик NSIS (.exe)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { choco install nsis -y --no-progress }
+          $env:PATH += ";C:\Program Files (x86)\NSIS"
+          New-Item -ItemType Directory -Force out | Out-Null
+          makensis /DVERSION=$env:VER /DSRC=..\..\target\release "/DOUT=..\..\out\DropsMiner_$($env:VER)_x64-setup.exe" packaging\windows\installer.nsi
+      - name: Установщик MSI (WiX 5)
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+          cd packaging\windows
+          wix build drops-miner.wxs -arch x64 -culture ru-RU -d Version=$env:VER -d Src=..\..\target\release -ext WixToolset.UI.wixext -o "..\..\out\DropsMiner_$($env:VER)_x64_ru-RU.msi"
+      - name: Portable .zip
+        shell: pwsh
+        run: Compress-Archive -Path target\release\drops-miner.exe -DestinationPath "out\DropsMiner_$($env:VER)_x64-portable.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            out/*.exe
+            out/*.msi
+            out/*.zip
+
+  linux:
+    # 22.04 — старый glibc, чтобы бинарник запускался на большинстве дистрибутивов
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Зависимости
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config cmake clang libssl-dev libfontconfig1-dev \
+            libfreetype-dev libxkbcommon-dev libwayland-dev libx11-dev libx11-xcb-dev libxcb1-dev \
+            libgtk-3-dev libwebkit2gtk-4.1-dev libdbus-1-dev libfuse2 rpm ruby-dev
+          sudo gem install --no-document fpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - name: Версия
+        run: echo "VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" >> $GITHUB_ENV
+      - run: cargo build --release --locked -p drops-miner -p drops-miner-login
+      - name: AppImage, .deb, .rpm
+        run: bash packaging/linux/package.sh "$VER" out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: out/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-bin
+          path: |
+            target/release/drops-miner
+            target/release/drops-miner-login
+
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Зависимости
+        run: pacman -Syu --noconfirm --needed base-devel git rust cmake clang webkit2gtk-4.1 gtk3 openssl fontconfig libxkbcommon
+      - uses: actions/checkout@v4
+      - name: makepkg
+        run: |
+          VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          sed -i "s/^pkgver=.*/pkgver=$VER/" packaging/arch/PKGBUILD
+          useradd -m builder
+          cp -r "$GITHUB_WORKSPACE" /home/builder/src
+          chown -R builder /home/builder/src
+          su builder -c "cd /home/builder/src/packaging/arch && makepkg -f --noconfirm --nodeps"
+          mkdir -p /out && cp /home/builder/src/packaging/arch/*.pkg.tar.zst /out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch
+          path: /out/*.pkg.tar.zst
+
+  flatpak:
+    needs: linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-bin
+          path: packaging/flatpak/bin
+      - name: flatpak-builder
+        run: |
+          sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder
+          chmod +x packaging/flatpak/bin/*
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak-builder --user --disable-rofiles-fuse --install-deps-from=flathub --force-clean --repo=repo build \
+            packaging/flatpak/io.github.ollezore.DropsMiner.yml
+          VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          flatpak build-bundle repo "DropsMiner_${VER}_x86_64.flatpak" io.github.ollezore.DropsMiner
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak
+          path: "*.flatpak"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, arch, flatpak]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: "{windows,linux,arch,flatpak}"
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Drops Miner ${{ github.ref_name }}
+          files: dist/*
+          fail_on_unmatched_files: true
+          body: |
+            ### Windows
+            - **`DropsMiner_*_x64-setup.exe`** — установщик (для текущего пользователя, без прав администратора).
+            - `DropsMiner_*_x64_ru-RU.msi` — установщик MSI (для всех пользователей, в Program Files).
+            - `DropsMiner_*_x64-portable.zip` — один exe без установки, данные хранятся в папке `data` рядом с ним.
+
+            ### Linux
+            - **`.AppImage`** — любой дистрибутив: `chmod +x DropsMiner_*.AppImage` и запустить.
+            - `.deb` — Ubuntu / Debian / Mint: `sudo apt install ./DropsMiner_*_amd64.deb`
+            - `.rpm` — Fedora / openSUSE: `sudo dnf install ./DropsMiner-*.rpm`
+            - `.pkg.tar.zst` — Arch / CachyOS / Manjaro: `sudo pacman -U drops-miner-*.pkg.tar.zst`
+            - `.flatpak` — `flatpak install --user DropsMiner_*.flatpak`
+
+            Встроенное окно входа в Twitch на Linux требует WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` / `webkit2gtk-4.1`). Без него вход откроется в обычном браузере.

@@ -2,12 +2,12 @@
 
 //! One window, two tabs: Twitch and Kick miners run side by side.
 
-mod login_window;
-
 fn main() -> anyhow::Result<()> {
-    // Child mode: embedded Twitch login window; prints the token to stdout.
+    // Child mode (Windows): embedded Twitch login window. On Linux it is the
+    // separate drops-miner-login binary.
+    #[cfg(windows)]
     if let Some(url) = std::env::args().skip_while(|a| a != "--twitch-login").nth(1) {
-        return login_window::run(&url);
+        return drops_miner_login::run(&url);
     }
     miner_ui::run(twitch_miner::run, kick_miner::run)
 }

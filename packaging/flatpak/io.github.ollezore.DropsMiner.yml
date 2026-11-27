@@ -1,0 +1,33 @@
+# Flatpak из готовых бинарников (CI кладёт их в packaging/flatpak/bin).
+# Рантайм GNOME — в нём есть WebKitGTK для окна входа.
+id: io.github.ollezore.DropsMiner
+runtime: org.gnome.Platform
+runtime-version: "48"
+sdk: org.gnome.Sdk
+command: drops-miner
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.Notifications
+  - --filesystem=xdg-download:ro
+modules:
+  - name: drops-miner
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 bin/drops-miner /app/bin/drops-miner
+      - install -Dm755 bin/drops-miner-login /app/bin/drops-miner-login
+      - install -Dm644 drops-miner.desktop /app/share/applications/io.github.ollezore.DropsMiner.desktop
+      - sed -i 's/^Icon=.*/Icon=io.github.ollezore.DropsMiner/' /app/share/applications/io.github.ollezore.DropsMiner.desktop
+      - install -Dm644 drops-miner.png /app/share/icons/hicolor/256x256/apps/io.github.ollezore.DropsMiner.png
+    sources:
+      - type: dir
+        path: bin
+        dest: bin
+      - type: file
+        path: ../linux/drops-miner.desktop
+      - type: file
+        path: ../linux/drops-miner.png

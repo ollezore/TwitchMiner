@@ -1,0 +1,29 @@
+# Пакет для Arch / CachyOS / Manjaro. Собирается из исходников рядом (CI: makepkg в контейнере Arch).
+pkgname=drops-miner
+pkgver=0.1.1
+pkgrel=1
+pkgdesc="Twitch + Kick Drops Miner"
+arch=('x86_64')
+url="https://github.com/ollezore/TwitchMiner"
+license=('GPL-3.0-or-later')
+depends=('openssl' 'fontconfig' 'libxkbcommon')
+optdepends=('webkit2gtk-4.1: встроенное окно входа в Twitch'
+            'libxkbcommon-x11: X11'
+            'zenity: диалоги выбора файлов')
+makedepends=('cargo' 'webkit2gtk-4.1' 'gtk3' 'cmake' 'clang')
+options=('!lto' '!debug')
+
+build() {
+  cd "$startdir/../.."
+  export CARGO_TARGET_DIR="$srcdir/target"
+  cargo build --release --locked -p drops-miner -p drops-miner-login
+}
+
+package() {
+  cd "$startdir/../.."
+  install -Dm755 "$srcdir/target/release/drops-miner"       "$pkgdir/usr/bin/drops-miner"
+  install -Dm755 "$srcdir/target/release/drops-miner-login" "$pkgdir/usr/bin/drops-miner-login"
+  install -Dm644 packaging/linux/drops-miner.desktop "$pkgdir/usr/share/applications/drops-miner.desktop"
+  install -Dm644 packaging/linux/drops-miner.png     "$pkgdir/usr/share/icons/hicolor/256x256/apps/drops-miner.png"
+  install -Dm644 crates/ui/ui/icons/app.svg          "$pkgdir/usr/share/icons/hicolor/scalable/apps/drops-miner.svg"
+}

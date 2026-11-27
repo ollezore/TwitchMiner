@@ -1,0 +1,48 @@
+<!-- Drops Miner — MSI (WiX 5, для всех пользователей в Program Files).
+     wix build drops-miner.wxs -arch x64 -d Version=0.1.1 -d Src=..\..\target\release -ext WixToolset.UI.wixext -o DropsMiner.msi
+     Данные программы при такой установке лежат в %APPDATA%\drops-miner. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Drops Miner" Manufacturer="ollezore" Version="$(Version)"
+           UpgradeCode="6B0E3B8E-2C4F-4D51-9A57-3F1D7E0C9A21" Scope="perMachine" Language="1049" Codepage="65001">
+    <MajorUpgrade DowngradeErrorMessage="Уже установлена более новая версия Drops Miner." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="AppIcon" SourceFile="icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/ollezore/TwitchMiner" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Drops Miner" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Component>
+        <File Source="$(Src)\drops-miner.exe" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="C2A4B0E1-7B53-4E7E-8C1D-5A9F0B6D2E44">
+        <Shortcut Id="StartMenu" Name="Drops Miner" Target="[INSTALLFOLDER]drops-miner.exe"
+                  WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <RegistryValue Root="HKCU" Key="Software\DropsMiner" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="0F3E9A6C-58D2-4B8B-A1E7-9C4D2B7F1A63">
+        <Shortcut Id="Desktop" Name="Drops Miner" Target="[INSTALLFOLDER]drops-miner.exe"
+                  WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <RegistryValue Root="HKCU" Key="Software\DropsMiner" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Drops Miner">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="license.rtf" />
+  </Package>
+</Wix>

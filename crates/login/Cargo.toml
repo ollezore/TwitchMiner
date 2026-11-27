@@ -1,0 +1,20 @@
+[package]
+name = "drops-miner-login"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Встроенное окно входа в Twitch (WebView2 / WebKitGTK).
+# Windows: библиотека внутри drops-miner.exe. Linux: отдельный бинарник drops-miner-login,
+# чтобы основной не зависел от WebKitGTK — если его нет, майнер откроет вход в браузере.
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "drops-miner-login"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+wry = "0.57.3"
+tao = "0.35"

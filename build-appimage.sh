@@ -22,14 +22,14 @@ install_list() { # $1 = команда установки одного паке�
 }
 if command -v apt-get >/dev/null; then
   sudo apt-get update || true
-  install_list "sudo apt-get install -y" build-essential pkg-config curl wget file xz-utils unzip cmake git     libssl-dev "libfontconfig-dev|libfontconfig1-dev" libfreetype-dev "libxkbcommon-dev" "libxkbcommon-x11-dev"     libwayland-dev libx11-dev libx11-xcb-dev libxcb1-dev libxcb-xkb-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-render0-dev     libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev "libgtk-3-dev" libdbus-1-dev     "libfuse2|libfuse2t64" zenity xdg-desktop-portal
+  install_list "sudo apt-get install -y" build-essential pkg-config curl wget file xz-utils unzip cmake git     libssl-dev "libfontconfig-dev|libfontconfig1-dev" libfreetype-dev "libxkbcommon-dev" "libxkbcommon-x11-dev"     libwayland-dev libx11-dev libx11-xcb-dev libxcb1-dev libxcb-xkb-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-render0-dev     libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev "libgtk-3-dev" "libwebkit2gtk-4.1-dev" libdbus-1-dev     "libfuse2|libfuse2t64" zenity xdg-desktop-portal
 elif command -v pacman >/dev/null; then
   sudo pacman -Sy --noconfirm || true
-  install_list "sudo pacman -S --needed --noconfirm" base-devel pkgconf cmake git curl wget file unzip openssl fontconfig freetype2     libxkbcommon libxkbcommon-x11 wayland libx11 libxcb xcb-util libxcursor libxrandr libxi mesa libglvnd gtk3 dbus fuse2 zenity xdg-desktop-portal
+  install_list "sudo pacman -S --needed --noconfirm" base-devel pkgconf cmake git curl wget file unzip openssl fontconfig freetype2     libxkbcommon libxkbcommon-x11 wayland libx11 libxcb xcb-util libxcursor libxrandr libxi mesa libglvnd gtk3 webkit2gtk-4.1 dbus fuse2 zenity xdg-desktop-portal
 elif command -v dnf >/dev/null; then
-  install_list "sudo dnf install -y" gcc gcc-c++ make cmake git pkgconf-pkg-config curl wget file unzip xz openssl-devel fontconfig-devel freetype-devel     libxkbcommon-devel libxkbcommon-x11-devel wayland-devel libX11-devel libxcb-devel xcb-util-devel libXcursor-devel libXrandr-devel libXi-devel     mesa-libGL-devel mesa-libEGL-devel gtk3-devel dbus-devel fuse-libs zenity xdg-desktop-portal
+  install_list "sudo dnf install -y" gcc gcc-c++ make cmake git pkgconf-pkg-config curl wget file unzip xz openssl-devel fontconfig-devel freetype-devel     libxkbcommon-devel libxkbcommon-x11-devel wayland-devel libX11-devel libxcb-devel xcb-util-devel libXcursor-devel libXrandr-devel libXi-devel     mesa-libGL-devel mesa-libEGL-devel gtk3-devel webkit2gtk4.1-devel dbus-devel fuse-libs zenity xdg-desktop-portal
 elif command -v zypper >/dev/null; then
-  install_list "sudo zypper --non-interactive install" gcc gcc-c++ make cmake git pkg-config curl wget file unzip libopenssl-devel fontconfig-devel freetype-devel     libxkbcommon-devel libxkbcommon-x11-devel wayland-devel libX11-devel libxcb-devel libXcursor-devel libXrandr-devel libXi-devel     Mesa-libGL-devel Mesa-libEGL-devel gtk3-devel dbus-1-devel fuse zenity xdg-desktop-portal
+  install_list "sudo zypper --non-interactive install" gcc gcc-c++ make cmake git pkg-config curl wget file unzip libopenssl-devel fontconfig-devel freetype-devel     libxkbcommon-devel libxkbcommon-x11-devel wayland-devel libX11-devel libxcb-devel libXcursor-devel libXrandr-devel libXi-devel     Mesa-libGL-devel Mesa-libEGL-devel gtk3-devel webkit2gtk3-soup2-devel dbus-1-devel fuse zenity xdg-desktop-portal
 else
   echo "Неизвестный дистрибутив: поставьте вручную gcc, cmake, pkg-config, openssl-dev, fontconfig-dev, xkbcommon(+x11), wayland, X11/xcb, gtk3, dbus, fuse2"
 fi
@@ -42,10 +42,13 @@ source "$HOME/.cargo/env" 2>/dev/null || true
 
 say "Собираю (первый раз 5–15 минут)"
 cargo build --release -p drops-miner
+# окно входа в Twitch (нужен WebKitGTK 4.1); не собралось — вход будет через браузер
+cargo build --release -p drops-miner-login || echo "  (окно входа не собрано — вход через браузер)"
 
 say "Собираю AppDir"
 rm -rf AppDir && mkdir -p AppDir/usr/bin
 cp target/release/drops-miner AppDir/usr/bin/drops-miner
+[ -x target/release/drops-miner-login ] && cp target/release/drops-miner-login AppDir/usr/bin/
 cp crates/ui/ui/icons/app.svg AppDir/drops-miner.svg
 cat > AppDir/drops-miner.desktop <<D
 [Desktop Entry]

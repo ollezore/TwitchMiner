@@ -9,7 +9,8 @@ use crate::model::Sink;
 use crate::settings::Settings;
 
 /// Папка `data` рядом с программой (для AppImage — рядом с самим .AppImage); там лежат все
-/// настройки, токены и кэш. Если рядом писать нельзя — запасной вариант в домашней папке.
+/// настройки, токены и кэш. Если рядом писать нельзя (установка в Program Files, /usr/bin,
+/// Flatpak) — запасной вариант: %APPDATA%\drops-miner или ~/.local/share/drops-miner.
 /// Старые данные (рядом с exe или в ~/.local/share/drops-miner) переносятся при первом запуске.
 pub fn data_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
@@ -21,6 +22,11 @@ pub fn data_dir() -> PathBuf {
             .unwrap_or_else(|| PathBuf::from("."));
         let mut legacy = vec![exe_dir.clone()];
         let mut candidates = vec![exe_dir.join("data")];
+        // установленная версия (Program Files): рядом с exe писать нельзя → %APPDATA%\drops-miner
+        #[cfg(windows)]
+        if let Some(base) = std::env::var_os("APPDATA").map(PathBuf::from) {
+            candidates.push(base.join("drops-miner"));
+        }
         #[cfg(unix)]
         {
             let base = std::env::var_os("XDG_DATA_HOME")

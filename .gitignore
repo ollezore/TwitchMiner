@@ -1,5 +1,6 @@
 target/
 *.png
+!packaging/**/*.png
 settings.json
 auth.json
 session.json

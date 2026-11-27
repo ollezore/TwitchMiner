@@ -1214,6 +1214,9 @@ async fn embedded_login(url: &str) -> Option<String> {
     let url = url.to_string();
     tokio::task::spawn_blocking(move || {
         let exe = std::env::current_exe().ok()?;
+        // Linux: separate binary (needs WebKitGTK); missing or failing → manual flow
+        #[cfg(not(windows))]
+        let exe = exe.with_file_name("drops-miner-login");
         let out = std::env::temp_dir().join(format!("drops-login-{}.txt", std::process::id()));
         let _ = std::fs::remove_file(&out);
         let status = std::process::Command::new(exe)
