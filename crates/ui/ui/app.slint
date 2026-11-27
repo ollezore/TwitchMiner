@@ -1,0 +1,1664 @@
+import { LineEdit, ListView, ScrollView, SpinBox, Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { MButton, IconButton, Card, Chip, FilterChip, LinearProgress, NavItem, MSwitch, SwitchRow, Segmented, SectionTitle, Thumb, MComboBox } from "components.slint";
+
+export { Theme }
+
+export struct DropItem {
+    rewards: string,
+    image: image,
+    progress: float,
+    status-text: string,
+    claimed: bool,
+    active: bool,
+    can-earn: bool,
+}
+
+export struct CampaignItem {
+    id: string,
+    name: string,
+    game: string,
+    image: image,
+    // 0 = active, 1 = upcoming, 2 = expired
+    status: int,
+    linked: bool,
+    eligible: bool,
+    link-url: string,
+    period: string,
+    claimed-text: string,
+    progress: float,
+    acl-count: int,
+    finished: bool,
+    drops: [DropItem],
+}
+
+export struct ReceivedItem {
+    game: string,
+    campaign: string,
+    rewards: string,
+    when: string,
+    image: image,
+}
+
+export struct WarningItem {
+    text: string,
+    url: string,
+}
+
+export struct ChannelItem {
+    id: string,
+    name: string,
+    game: string,
+    viewers: string,
+    // 0 = offline, 1 = pending, 2 = online
+    status: int,
+    drops: bool,
+    acl: bool,
+    watching: bool,
+    url: string,
+}
+
+export struct ActiveDrop {
+    visible: bool,
+    campaign: string,
+    game: string,
+    rewards: string,
+    image: image,
+    progress: float,
+    progress-text: string,
+    percent-text: string,
+    channel: string,
+    remaining: string,
+}
+
+export struct LoginInfo {
+    // 0 = logged out, 1 = waiting for code, 2 = logging in, 3 = logged in
+    state: int,
+    user: string,
+    code: string,
+    url: string,
+    message: string,
+}
+
+component ChannelRow inherits Rectangle {
+    in property <ChannelItem> ch;
+    in property <bool> selected;
+    callback clicked();
+    callback open();
+
+    height: 60px;
+    VerticalLayout {
+        padding-bottom: 4px;
+        Rectangle {
+            border-radius: Theme.radius-m;
+            background: root.ch.watching ? Theme.primary-container
+                : root.selected ? Theme.secondary-container
+                : ta.has-hover ? Theme.on-surface.with-alpha(0.05) : transparent;
+            animate background { duration: 120ms; }
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 10px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 10px;
+                        height: 10px;
+                        border-radius: 5px;
+                        background: root.ch.status == 2 ? Theme.success : root.ch.status == 1 ? Theme.warning : Theme.outline-variant;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    spacing: 1px;
+                    Text {
+                        text: root.ch.name;
+                        font-size: Theme.body-l;
+                        font-weight: 600;
+                        overflow: elide;
+                        color: root.ch.watching ? Theme.on-primary-container : Theme.on-surface;
+                    }
+                    Text {
+                        text: root.ch.status == 2 ? root.ch.game : root.ch.status == 1 ? "Скоро в эфире…" : "Не в сети";
+                        font-size: Theme.label-m;
+                        overflow: elide;
+                        color: root.ch.watching ? Theme.on-primary-container : Theme.on-surface-variant;
+                    }
+                }
+                if root.ch.acl: VerticalLayout {
+                    alignment: center;
+                    Chip {
+                        text: "ACL";
+                        outlined: true;
+                        fg: Theme.on-surface-variant;
+                    }
+                }
+                if root.ch.drops && root.ch.status == 2: VerticalLayout {
+                    alignment: center;
+                    Image {
+                        source: @image-url("icons/gift.svg");
+                        width: 18px;
+                        height: 18px;
+                        colorize: Theme.primary;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Text {
+                        min-width: 56px;
+                        text: root.ch.viewers;
+                        horizontal-alignment: right;
+                        font-size: Theme.body-m;
+                        color: root.ch.watching ? Theme.on-primary-container : Theme.on-surface-variant;
+                    }
+                }
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    size: 32px;
+                    icon: @image-url("icons/open.svg");
+                    clicked => {
+                        root.open();
+                    }
+                }
+            }
+            ta := TouchArea {
+                width: 100%;
+                height: 100%;
+                z: -1;
+                clicked => {
+                    root.clicked();
+                }
+            }
+        }
+    }
+}
+
+component DropRow inherits HorizontalLayout {
+    in property <DropItem> d;
+    spacing: 12px;
+    padding-top: 6px;
+    Thumb {
+        width: 44px;
+        height: 44px;
+        border-radius: Theme.radius-s;
+        source: root.d.image;
+        fit: contain;
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: 6px;
+        horizontal-stretch: 1;
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                horizontal-stretch: 1;
+                text: root.d.rewards;
+                font-size: Theme.body-m;
+                font-weight: root.d.active ? 700 : 500;
+                overflow: elide;
+                color: Theme.on-surface;
+            }
+            Text {
+                text: root.d.status-text;
+                font-size: Theme.label-m;
+                font-weight: 600;
+                color: root.d.claimed ? Theme.success : root.d.active ? Theme.primary : Theme.on-surface-variant;
+            }
+        }
+        LinearProgress {
+            height: 4px;
+            progress: root.d.progress;
+            bar-color: root.d.claimed ? Theme.success : Theme.primary;
+        }
+    }
+}
+
+component CampaignCard inherits VerticalLayout {
+    in property <CampaignItem> c;
+    callback open-url(string);
+
+    padding-bottom: 12px;
+    Card {
+        HorizontalLayout {
+            padding: 16px;
+            spacing: 16px;
+            VerticalLayout {
+                alignment: start;
+                Thumb {
+                    width: 96px;
+                    height: 128px;
+                    border-radius: Theme.radius-m;
+                    source: root.c.image;
+                    fit: Theme.kick ? ImageFit.contain : ImageFit.cover;
+                }
+            }
+            VerticalLayout {
+                spacing: 6px;
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.c.game;
+                        font-size: Theme.title-m;
+                        font-weight: 700;
+                        overflow: elide;
+                        color: Theme.on-surface;
+                    }
+                    Chip {
+                        text: root.c.status == 0 ? "Активна" : root.c.status == 1 ? "Скоро" : "Завершена";
+                        bg: root.c.status == 0 ? Theme.primary-container : root.c.status == 1 ? Theme.tertiary-container : Theme.surface-container-highest;
+                        fg: root.c.status == 0 ? Theme.on-primary-container : root.c.status == 1 ? Theme.on-tertiary-container : Theme.on-surface-variant;
+                    }
+                }
+                Text {
+                    text: root.c.name;
+                    font-size: Theme.body-m;
+                    wrap: word-wrap;
+                    color: Theme.on-surface-variant;
+                }
+                Text {
+                    text: root.c.period;
+                    font-size: Theme.label-m;
+                    color: Theme.on-surface-variant;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Chip {
+                        y: (parent.height - self.height) / 2;
+                        text: root.c.claimed-text;
+                    }
+                    if !root.c.linked: Chip {
+                        y: (parent.height - self.height) / 2;
+                        text: "Аккаунт не привязан";
+                        bg: Theme.error-container;
+                        fg: Theme.on-error-container;
+                    }
+                    if root.c.linked && !root.c.eligible: Chip {
+                        y: (parent.height - self.height) / 2;
+                        text: "Значки/эмоции отключены";
+                        outlined: true;
+                        fg: Theme.on-surface-variant;
+                    }
+                    if root.c.acl-count > 0: Chip {
+                        y: (parent.height - self.height) / 2;
+                        text: "Каналов: " + root.c.acl-count;
+                        outlined: true;
+                        fg: Theme.on-surface-variant;
+                    }
+                    if !root.c.linked && root.c.link-url != "": MButton {
+                        kind: 3;
+                        min-height: 32px;
+                        text: "Привязать";
+                        has-icon: true;
+                        icon: @image-url("icons/open.svg");
+                        clicked => {
+                            root.open-url(root.c.link-url);
+                        }
+                    }
+                }
+                LinearProgress {
+                    progress: root.c.progress;
+                    bar-color: root.c.finished ? Theme.success : Theme.primary;
+                }
+                for d in root.c.drops: DropRow {
+                    d: d;
+                }
+            }
+        }
+    }
+}
+
+component ListEditor inherits VerticalLayout {
+    in property <[string]> items;
+    in property <bool> movable: true;
+    in property <string> empty-text;
+    callback move(int, int);
+    callback remove(int);
+
+    spacing: 2px;
+    if root.items.length == 0: Text {
+        text: root.empty-text;
+        color: Theme.on-surface-variant;
+        font-size: Theme.body-m;
+        wrap: word-wrap;
+    }
+    for item[i] in root.items: Rectangle {
+        height: 44px;
+        border-radius: Theme.radius-s;
+        background: ta.has-hover ? Theme.on-surface.with-alpha(0.05) : transparent;
+        ta := TouchArea {
+            width: 100%;
+            height: 100%;
+        }
+        HorizontalLayout {
+            padding-left: 12px;
+            spacing: 4px;
+            if root.movable: Text {
+                text: (i + 1) + ".";
+                min-width: 24px;
+                vertical-alignment: center;
+                color: Theme.primary;
+                font-weight: 700;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: item;
+                vertical-alignment: center;
+                overflow: elide;
+                color: Theme.on-surface;
+                font-size: Theme.body-m;
+            }
+            if root.movable: IconButton {
+                y: (parent.height - self.height) / 2;
+                size: 36px;
+                icon: @image-url("icons/up.svg");
+                enabled: i > 0;
+                clicked => {
+                    root.move(i, i - 1);
+                }
+            }
+            if root.movable: IconButton {
+                y: (parent.height - self.height) / 2;
+                size: 36px;
+                icon: @image-url("icons/down.svg");
+                enabled: i < root.items.length - 1;
+                clicked => {
+                    root.move(i, i + 1);
+                }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                size: 36px;
+                icon: @image-url("icons/close.svg");
+                clicked => {
+                    root.remove(i);
+                }
+            }
+        }
+    }
+}
+
+/// Text field with a paste button; Ctrl+V also works with the Russian layout (Ctrl+М).
+component PasteField inherits HorizontalLayout {
+    in property <string> placeholder;
+    in-out property <string> text;
+    callback paste();
+    callback accepted();
+
+    spacing: 4px;
+    FocusScope {
+        horizontal-stretch: 1;
+        min-height: le.min-height;
+        preferred-height: le.preferred-height;
+        key-pressed(event) => {
+            if (event.modifiers.control && (event.text == "v" || event.text == "V" || event.text == "м" || event.text == "М" || event.text == "\u{16}")) {
+                root.paste();
+                return accept;
+            }
+            return reject;
+        }
+        le := LineEdit {
+            width: 100%;
+            height: 100%;
+            placeholder-text: root.placeholder;
+            text <=> root.text;
+            accepted => {
+                root.accepted();
+            }
+        }
+    }
+    IconButton {
+        y: (parent.height - self.height) / 2;
+        icon: @image-url("icons/paste.svg");
+        tint: Theme.primary;
+        clicked => {
+            root.paste();
+        }
+    }
+}
+
+component CaptionButton inherits Rectangle {
+    in property <image> icon;
+    in property <bool> danger;
+    callback clicked();
+
+    width: 46px;
+    background: ta.pressed ? (root.danger ? #b22a1d : Theme.on-surface.with-alpha(0.14))
+        : ta.has-hover ? (root.danger ? #c42b1c : Theme.on-surface.with-alpha(0.08)) : transparent;
+    Image {
+        source: root.icon;
+        width: 16px;
+        height: 16px;
+        colorize: root.danger && ta.has-hover ? #ffffff : Theme.on-surface;
+    }
+    ta := TouchArea {
+        width: 100%;
+        height: 100%;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component TitleBar inherits Rectangle {
+    in property <string> title;
+    in property <bool> tray-available;
+    in property <bool> is-maximized;
+    callback start-drag();
+    callback to-tray();
+    callback minimize();
+    callback toggle-maximize();
+    callback close();
+
+    height: 36px;
+    background: Theme.surface;
+
+    // The native drag must be started once per press: on Linux every extra call re-grabs the
+    // pointer from the compositor, so the window sticks to the mouse and the release is lost.
+    property <bool> drag-started: false;
+
+    TouchArea {
+        width: 100%;
+        height: 100%;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.drag-started = false;
+            }
+        }
+        moved => {
+            if (self.pressed && !root.drag-started) {
+                root.drag-started = true;
+                root.start-drag();
+            }
+        }
+        double-clicked => {
+            root.toggle-maximize();
+        }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("icons/app.svg");
+                width: 18px;
+                height: 18px;
+            }
+        }
+        Text {
+            text: root.title;
+            vertical-alignment: center;
+            font-size: Theme.label-m;
+            color: Theme.on-surface-variant;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        HorizontalLayout {
+            spacing: 0px;
+            if root.tray-available: CaptionButton {
+                icon: @image-url("icons/totray.svg");
+                clicked => {
+                    root.to-tray();
+                }
+            }
+            CaptionButton {
+                icon: @image-url("icons/win-min.svg");
+                clicked => {
+                    root.minimize();
+                }
+            }
+            CaptionButton {
+                icon: root.is-maximized ? @image-url("icons/win-restore.svg") : @image-url("icons/win-max.svg");
+                clicked => {
+                    root.toggle-maximize();
+                }
+            }
+            CaptionButton {
+                icon: @image-url("icons/win-close.svg");
+                danger: true;
+                clicked => {
+                    root.close();
+                }
+            }
+        }
+    }
+}
+
+component ResizeEdge inherits TouchArea {
+    in property <int> dir;
+    in property <MouseCursor> cursor;
+    callback drag(int);
+    mouse-cursor: root.cursor;
+    pointer-event(e) => {
+        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+            root.drag(root.dir);
+        }
+    }
+}
+
+component PlatformTab inherits Rectangle {
+    in property <string> label;
+    in property <string> sub;
+    in property <color> brand;
+    in property <bool> selected;
+    callback clicked();
+
+    height: 48px;
+    min-width: 168px;
+    horizontal-stretch: 0;
+    border-radius: 24px;
+    background: root.selected ? Theme.secondary-container : (ta.has-hover ? Theme.on-surface.with-alpha(0.06) : Theme.surface-container);
+    border-width: root.selected ? 0px : 1px;
+    border-color: Theme.outline-variant;
+    animate background { duration: 150ms; }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 16px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                border-radius: 16px;
+                background: root.brand;
+                Text {
+                    text: root.label == "Kick" ? "K" : "T";
+                    font-size: 15px;
+                    font-weight: 900;
+                    color: root.label == "Kick" ? #0b1a04 : #ffffff;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 0px;
+            Text {
+                text: root.label;
+                font-size: Theme.body-l;
+                font-weight: 700;
+                color: root.selected ? Theme.on-secondary-container : Theme.on-surface;
+            }
+            Text {
+                text: root.sub;
+                font-size: Theme.label-s;
+                overflow: elide;
+                max-width: 150px;
+                color: Theme.on-surface-variant;
+            }
+        }
+    }
+
+    ta := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    in property <string> app-title: "Drops Miner";
+    title: root.app-title;
+    icon: @image-url("icons/app.svg");
+    preferred-width: 1200px;
+    preferred-height: 800px;
+    min-width: 920px;
+    min-height: 620px;
+    background: Theme.surface;
+    default-font-size: 14px;
+    no-frame: true;
+
+    in-out property <int> page: 0;
+    in property <string> status;
+    in property <string> connection;
+    in property <LoginInfo> login;
+    in property <ActiveDrop> active;
+    in property <string> countdown: "—";
+    in property <float> minute-progress: 0;
+    in property <[ChannelItem]> channels;
+    in property <[CampaignItem]> campaigns;
+    in property <[ReceivedItem]> received;
+    in property <[WarningItem]> warnings;
+    in property <string> inventory-summary;
+    in property <[string]> games;
+    in property <[string]> log-lines;
+    in property <string> selected-channel;
+
+    // settings
+    in property <[string]> priority;
+    in property <[string]> exclude;
+    in-out property <int> priority-mode;
+    in-out property <int> theme-mode;
+    in-out property <string> proxy;
+    in-out property <int> connection-quality: 1;
+    in-out property <bool> notifications: true;
+    in-out property <bool> badges-emotes;
+    in-out property <bool> available-drops-check;
+
+    // inventory filter: 0 = active, 1 = upcoming, 2 = all
+    in-out property <int> inv-filter: 0;
+    in-out property <bool> inv-hide-finished: true;
+
+    in-out property <string> token-input;
+
+    // platform tabs: 0 = Twitch, 1 = Kick
+    in-out property <int> platform-tab: 0;
+    in property <string> twitch-badge;
+    in property <string> kick-badge;
+    callback tab-changed(int);
+
+    // system integration
+    in property <bool> tray-available;
+    in-out property <bool> autostart;
+    callback to-tray();
+    in property <bool> is-maximized;
+    callback start-drag();
+    callback resize-drag(int);
+    callback minimize-window();
+    callback toggle-maximize();
+    callback close-window();
+    callback autostart-changed(bool);
+
+    callback start-login();
+    callback submit-token(string);
+    callback paste-token();
+    callback import-cookies();
+    callback logout();
+    callback open-url(string);
+    callback copy-text(string);
+    callback select-channel(string);
+    callback reload();
+    callback priority-add(string);
+    callback priority-remove(int);
+    callback priority-move(int, int);
+    callback exclude-add(string);
+    callback exclude-remove(int);
+    callback settings-changed();
+    callback inventory-filter-changed();
+
+    function apply-scheme() {
+        Palette.color-scheme = root.theme-mode == 1 ? ColorScheme.light : root.theme-mode == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    }
+
+    init => {
+        root.apply-scheme();
+    }
+    changed theme-mode => {
+        root.apply-scheme();
+    }
+
+    VerticalLayout {
+        TitleBar {
+            title: root.app-title;
+            tray-available: root.tray-available;
+            is-maximized: root.is-maximized;
+            start-drag => {
+                root.start-drag();
+            }
+            to-tray => {
+                root.to-tray();
+            }
+            minimize => {
+                root.minimize-window();
+            }
+            toggle-maximize => {
+                root.toggle-maximize();
+            }
+            close => {
+                root.close-window();
+            }
+        }
+        HorizontalLayout {
+            // ---------------- navigation rail ----------------
+            VerticalLayout {
+                width: 96px;
+                padding-top: 20px;
+                padding-bottom: 16px;
+                spacing: 12px;
+                alignment: start;
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 56px;
+                        height: 56px;
+                        border-radius: Theme.radius-l;
+                        background: Theme.primary-container;
+                        Image {
+                            source: @image-url("icons/pickaxe.svg");
+                            width: 28px;
+                            height: 28px;
+                            colorize: Theme.on-primary-container;
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 12px;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    NavItem {
+                        icon: @image-url("icons/home.svg");
+                        label: "Главная";
+                        selected: root.page == 0;
+                        clicked => {
+                            root.page = 0;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    NavItem {
+                        icon: @image-url("icons/inventory.svg");
+                        label: "Кампании";
+                        selected: root.page == 1;
+                        clicked => {
+                            root.page = 1;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    NavItem {
+                        icon: @image-url("icons/settings.svg");
+                        label: "Настройки";
+                        badge: root.warnings.length > 0;
+                        selected: root.page == 2;
+                        clicked => {
+                            root.page = 2;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    NavItem {
+                        icon: @image-url("icons/log.svg");
+                        label: "Журнал";
+                        selected: root.page == 3;
+                        clicked => {
+                            root.page = 3;
+                        }
+                    }
+                }
+            }
+
+            // ---------------- content ----------------
+            VerticalLayout {
+                padding: 16px;
+                padding-left: 4px;
+                spacing: 12px;
+
+                // top app bar
+                HorizontalLayout {
+                    height: 56px;
+                    spacing: 8px;
+                    PlatformTab {
+                        y: (parent.height - self.height) / 2;
+                        label: "Twitch";
+                        sub: root.twitch-badge;
+                        brand: #9146ff;
+                        selected: root.platform-tab == 0;
+                        clicked => {
+                            root.tab-changed(0);
+                        }
+                    }
+                    PlatformTab {
+                        y: (parent.height - self.height) / 2;
+                        label: "Kick";
+                        sub: root.kick-badge;
+                        brand: #53fc18;
+                        selected: root.platform-tab == 1;
+                        clicked => {
+                            root.tab-changed(1);
+                        }
+                    }
+                    Rectangle {
+                        width: 8px;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Text {
+                            text: root.page == 0 ? "Главная" : root.page == 1 ? "Кампании" : root.page == 2 ? "Настройки" : "Журнал";
+                            font-size: Theme.title-m;
+                            font-weight: 600;
+                            color: Theme.on-surface;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: root.status;
+                            font-size: Theme.body-m;
+                            color: Theme.on-surface-variant;
+                            overflow: elide;
+                        }
+                    }
+                    if root.login.state == 3: Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        height: 40px;
+                        border-radius: 20px;
+                        background: Theme.surface-container-high;
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 4px;
+                            spacing: 8px;
+                            VerticalLayout {
+                                alignment: center;
+                                Image {
+                                    source: @image-url("icons/account.svg");
+                                    width: 20px;
+                                    height: 20px;
+                                    colorize: Theme.primary;
+                                }
+                            }
+                            Text {
+                                text: root.login.user;
+                                vertical-alignment: center;
+                                font-weight: 600;
+                                color: Theme.on-surface;
+                            }
+                            IconButton {
+                                y: (parent.height - self.height) / 2;
+                                size: 32px;
+                                icon: @image-url("icons/logout.svg");
+                                clicked => {
+                                    root.logout();
+                                }
+                            }
+                        }
+                    }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        icon: @image-url("icons/refresh.svg");
+                        enabled: root.login.state == 3;
+                        clicked => {
+                            root.reload();
+                        }
+                    }
+                }
+
+                // ======================= MAIN PAGE =======================
+                if root.page == 0: HorizontalLayout {
+                    spacing: 12px;
+                    vertical-stretch: 1;
+
+                    VerticalLayout {
+                        width: 380px;
+                        spacing: 12px;
+                        alignment: start;
+
+                        // ---- login card ----
+                        if root.login.state != 3: Card {
+                            variant: 1;
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 12px;
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Image {
+                                        source: @image-url("icons/lock.svg");
+                                        width: 22px;
+                                        height: 22px;
+                                        colorize: Theme.primary;
+                                    }
+                                    Text {
+                                        text: "Вход в аккаунт";
+                                        font-size: Theme.title-m;
+                                        font-weight: 700;
+                                        color: Theme.on-surface;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                // Twitch: logged out / waiting for the redirect URL
+                                if !Theme.kick && (root.login.state == 0 || root.login.state == 1): VerticalLayout {
+                                    spacing: 12px;
+                                    Text {
+                                        text: root.login.state == 0
+                                            ? "1. Нажмите кнопку — в браузере откроется вход Twitch.\n2. Войдите в аккаунт.\n3. Скопируйте адрес страницы (начинается с twitch.tv/#access_token=…) и вставьте ниже."
+                                            : "Войдите в браузере, затем скопируйте адрес страницы из адресной строки (twitch.tv/#access_token=…) и вставьте его сюда.";
+                                        wrap: word-wrap;
+                                        color: Theme.on-surface-variant;
+                                    }
+                                    MButton {
+                                        kind: root.login.state == 0 ? 0 : 2;
+                                        text: root.login.state == 0 ? "Войти через браузер" : "Открыть страницу входа ещё раз";
+                                        has-icon: true;
+                                        icon: @image-url("icons/open.svg");
+                                        clicked => {
+                                            root.start-login();
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PasteField {
+                                            placeholder: "https://www.twitch.tv/#access_token=…";
+                                            text <=> root.token-input;
+                                            paste => {
+                                                root.paste-token();
+                                            }
+                                            accepted => {
+                                                root.submit-token(root.token-input);
+                                            }
+                                        }
+                                        MButton {
+                                            kind: root.login.state == 1 ? 0 : 1;
+                                            text: "Войти";
+                                            clicked => {
+                                                root.submit-token(root.token-input);
+                                            }
+                                        }
+                                    }
+                                    Text {
+                                        text: "Если вы уже вошли на twitch.tv, страница может сразу перейти на адрес с токеном. Нужен именно токен Android-клиента — токены из cookie сайта и Android TV дропы не видят.";
+                                        wrap: word-wrap;
+                                        font-size: Theme.label-s;
+                                        color: Theme.on-surface-variant;
+                                    }
+                                }
+
+                                // Kick: logged out
+                                if Theme.kick && root.login.state == 0: VerticalLayout {
+                                    spacing: 12px;
+                                    Text {
+                                        text: "Нужна cookie session_token с kick.com. Экспортируйте cookies.txt расширением браузера (например, «Get cookies.txt LOCALLY») или вставьте значение вручную.";
+                                        wrap: word-wrap;
+                                        color: Theme.on-surface-variant;
+                                    }
+                                    PasteField {
+                                        placeholder: "session_token";
+                                        text <=> root.token-input;
+                                        paste => {
+                                            root.paste-token();
+                                        }
+                                        accepted => {
+                                            root.submit-token(root.token-input);
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        alignment: start;
+                                        MButton {
+                                            text: "Войти";
+                                            clicked => {
+                                                root.submit-token(root.token-input);
+                                            }
+                                        }
+                                        MButton {
+                                            kind: 2;
+                                            text: "Импорт cookies.txt";
+                                            has-icon: true;
+                                            icon: @image-url("icons/folder.svg");
+                                            clicked => {
+                                                root.import-cookies();
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if root.login.state == 2: Text {
+                                    text: "Проверка входа…";
+                                    color: Theme.on-surface-variant;
+                                }
+
+                                if root.login.message != "": Rectangle {
+                                    border-radius: Theme.radius-s;
+                                    background: Theme.error-container;
+                                    HorizontalLayout {
+                                        padding: 10px;
+                                        Text {
+                                            text: root.login.message;
+                                            wrap: word-wrap;
+                                            color: Theme.on-error-container;
+                                            font-size: Theme.label-m;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ---- active drop card ----
+                        Card {
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 12px;
+                                SectionTitle {
+                                    text: "ТЕКУЩИЙ ДРОП";
+                                }
+                                if !root.active.visible: Text {
+                                    text: root.login.state == 3 ? "Сейчас ничего не добывается. Добавьте игры в приоритет в настройках или дождитесь подходящего стрима." : "Войдите в аккаунт, чтобы начать.";
+                                    wrap: word-wrap;
+                                    color: Theme.on-surface-variant;
+                                }
+                                if root.active.visible: VerticalLayout {
+                                    spacing: 12px;
+                                    HorizontalLayout {
+                                        spacing: 14px;
+                                        Thumb {
+                                            width: 72px;
+                                            height: 72px;
+                                            border-radius: Theme.radius-m;
+                                            source: root.active.image;
+                                            fit: contain;
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            spacing: 3px;
+                                            Text {
+                                                text: root.active.rewards;
+                                                font-size: Theme.title-m;
+                                                font-weight: 700;
+                                                wrap: word-wrap;
+                                                color: Theme.on-surface;
+                                            }
+                                            Text {
+                                                text: root.active.game;
+                                                color: Theme.primary;
+                                                font-weight: 600;
+                                                overflow: elide;
+                                            }
+                                            Text {
+                                                text: root.active.campaign;
+                                                font-size: Theme.label-m;
+                                                color: Theme.on-surface-variant;
+                                                overflow: elide;
+                                            }
+                                        }
+                                    }
+                                    LinearProgress {
+                                        height: 10px;
+                                        progress: root.active.progress;
+                                    }
+                                    HorizontalLayout {
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            text: root.active.progress-text;
+                                            color: Theme.on-surface;
+                                        }
+                                        Text {
+                                            text: root.active.percent-text;
+                                            font-weight: 700;
+                                            color: Theme.primary;
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        alignment: start;
+                                        Chip {
+                                            text: "▶ " + root.active.channel;
+                                        }
+                                        Chip {
+                                            text: "Кампания: " + root.active.remaining;
+                                            outlined: true;
+                                            fg: Theme.on-surface-variant;
+                                        }
+                                    }
+                                    Rectangle {
+                                        height: 1px;
+                                        background: Theme.outline-variant;
+                                    }
+                                    HorizontalLayout {
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            text: "Следующая минута";
+                                            font-size: Theme.label-m;
+                                            color: Theme.on-surface-variant;
+                                        }
+                                        Text {
+                                            text: root.countdown;
+                                            font-size: Theme.label-m;
+                                            font-weight: 700;
+                                            color: Theme.on-surface;
+                                        }
+                                    }
+                                    LinearProgress {
+                                        height: 4px;
+                                        progress: root.minute-progress;
+                                        bar-color: Theme.primary.with-alpha(0.7);
+                                    }
+                                }
+                            }
+                        }
+
+                        // ---- connection card ----
+                        Card {
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 8px;
+                                SectionTitle {
+                                    text: "СОЕДИНЕНИЕ";
+                                }
+                                Text {
+                                    text: root.connection;
+                                    wrap: word-wrap;
+                                    color: Theme.on-surface;
+                                }
+                                Text {
+                                    text: root.inventory-summary;
+                                    wrap: word-wrap;
+                                    font-size: Theme.label-m;
+                                    color: Theme.on-surface-variant;
+                                }
+                            }
+                        }
+                    }
+
+                    // ---- channels ----
+                    Card {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 16px;
+                            padding-bottom: 8px;
+                            spacing: 8px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                padding-left: 4px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 1;
+                                    Text {
+                                        text: "Каналы";
+                                        font-size: Theme.title-m;
+                                        font-weight: 700;
+                                        color: Theme.on-surface;
+                                    }
+                                    Text {
+                                        text: root.channels.length == 0 ? "Список пуст" : "Нажмите на канал, чтобы смотреть его вручную";
+                                        font-size: Theme.label-m;
+                                        color: Theme.on-surface-variant;
+                                    }
+                                }
+                                FilterChip {
+                                    y: (parent.height - self.height) / 2;
+                                    text: "Авто";
+                                    checked: root.selected-channel == "";
+                                    clicked => {
+                                        root.select-channel("");
+                                    }
+                                }
+                            }
+                            ListView {
+                                vertical-stretch: 1;
+                                for ch in root.channels: ChannelRow {
+                                    ch: ch;
+                                    selected: root.selected-channel == ch.id;
+                                    clicked => {
+                                        root.select-channel(ch.id);
+                                    }
+                                    open => {
+                                        root.open-url(ch.url);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ======================= INVENTORY PAGE =======================
+                if root.page == 1: VerticalLayout {
+                    spacing: 12px;
+                    vertical-stretch: 1;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        FilterChip {
+                            text: "Активные";
+                            checked: root.inv-filter == 0;
+                            clicked => {
+                                root.inv-filter = 0;
+                                root.inventory-filter-changed();
+                            }
+                        }
+                        FilterChip {
+                            text: "Предстоящие";
+                            checked: root.inv-filter == 1;
+                            clicked => {
+                                root.inv-filter = 1;
+                                root.inventory-filter-changed();
+                            }
+                        }
+                        FilterChip {
+                            text: "Прошедшие";
+                            checked: root.inv-filter == 3;
+                            clicked => {
+                                root.inv-filter = 3;
+                                root.inventory-filter-changed();
+                            }
+                        }
+                        FilterChip {
+                            text: "Получено";
+                            checked: root.inv-filter == 4;
+                            clicked => {
+                                root.inv-filter = 4;
+                                root.inventory-filter-changed();
+                            }
+                        }
+                        FilterChip {
+                            text: "Все";
+                            checked: root.inv-filter == 2;
+                            clicked => {
+                                root.inv-filter = 2;
+                                root.inventory-filter-changed();
+                            }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                        FilterChip {
+                            text: "Скрыть завершённые";
+                            checked: root.inv-hide-finished;
+                            clicked => {
+                                root.inv-hide-finished = !root.inv-hide-finished;
+                                root.inventory-filter-changed();
+                            }
+                        }
+                    }
+                    if root.inv-filter == 4 && root.received.length == 0: Card {
+                        height: 120px;
+                        Text {
+                            text: "Пока ничего не получено — полученные дропы будут появляться здесь";
+                            color: Theme.on-surface-variant;
+                        }
+                    }
+                    if root.inv-filter == 4: ListView {
+                        vertical-stretch: 1;
+                        for r in root.received: Card {
+                            height: 76px;
+                            HorizontalLayout {
+                                padding: 10px;
+                                spacing: 12px;
+                                Thumb {
+                                    width: 56px;
+                                    height: 56px;
+                                    border-radius: 8px;
+                                    source: r.image;
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 1;
+                                    Text {
+                                        text: r.rewards;
+                                        font-size: Theme.title-m;
+                                        font-weight: 700;
+                                        color: Theme.on-surface;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: r.game + " · " + r.campaign;
+                                        font-size: Theme.label-m;
+                                        color: Theme.on-surface-variant;
+                                        overflow: elide;
+                                    }
+                                }
+                                Text {
+                                    text: r.when;
+                                    font-size: Theme.label-m;
+                                    color: Theme.on-surface-variant;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                    if root.inv-filter != 4 && root.campaigns.length == 0: Card {
+                        height: 120px;
+                        Text {
+                            text: root.login.state == 3 ? root.inv-filter == 3 ? "Прошедших кампаний пока нет — они появятся здесь после завершения" : "Нет кампаний для отображения" : "Войдите в аккаунт, чтобы загрузить кампании";
+                            color: Theme.on-surface-variant;
+                        }
+                    }
+                    if root.inv-filter != 4: ListView {
+                        vertical-stretch: 1;
+                        for c in root.campaigns: CampaignCard {
+                            c: c;
+                            open-url(u) => {
+                                root.open-url(u);
+                            }
+                        }
+                    }
+                }
+
+                // ======================= SETTINGS PAGE =======================
+                if root.page == 2: sv := ScrollView {
+                    vertical-stretch: 1;
+                    content-width: self.visible-width;
+                    content-height: settings-content.preferred-height;
+                    settings-content := VerticalLayout {
+                        width: sv.visible-width;
+                        spacing: 12px;
+                        padding-right: 8px;
+
+                        for w in root.warnings: Card {
+                            background: #d9302520;
+                            border-width: 1px;
+                            border-color: #d93025;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 8px;
+                                Text {
+                                    text: "⚠ " + w.text;
+                                    wrap: word-wrap;
+                                    font-weight: 700;
+                                    color: Theme.on-surface;
+                                }
+                                Text {
+                                    text: "Привяжите аккаунт по ссылке, затем нажмите кнопку обновления вверху:";
+                                    wrap: word-wrap;
+                                    font-size: Theme.label-m;
+                                    color: Theme.on-surface-variant;
+                                }
+                                Text {
+                                    text: w.url;
+                                    wrap: word-wrap;
+                                    color: Theme.primary;
+                                    font-size: Theme.label-m;
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    MButton {
+                                        kind: 1;
+                                        text: "Открыть ссылку";
+                                        clicked => {
+                                            root.open-url(w.url);
+                                        }
+                                    }
+                                    MButton {
+                                        kind: 2;
+                                        text: "Копировать";
+                                        clicked => {
+                                            root.copy-text(w.url);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Card {
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 12px;
+                                SectionTitle {
+                                    text: "ПРИОРИТЕТ ИГР";
+                                }
+                                Segmented {
+                                    options: ["Только приоритет", "Скоро закончатся", "Низкая доступность"];
+                                    selected: root.priority-mode;
+                                    changed(i) => {
+                                        root.priority-mode = i;
+                                        root.settings-changed();
+                                    }
+                                }
+                                Text {
+                                    text: root.priority-mode == 0 ? "Добываются только игры из списка приоритета, в указанном порядке."
+                                        : root.priority-mode == 1 ? "Сначала список приоритета, затем все остальные кампании — те, что заканчиваются раньше."
+                                        : "Сначала список приоритета, затем кампании, которые сложнее всего успеть завершить.";
+                                    wrap: word-wrap;
+                                    font-size: Theme.label-m;
+                                    color: Theme.on-surface-variant;
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    game-box := MComboBox {
+                                        horizontal-stretch: 1;
+                                        model: root.games;
+                                    }
+                                    MButton {
+                                        kind: 1;
+                                        text: "В приоритет";
+                                        has-icon: true;
+                                        icon: @image-url("icons/add.svg");
+                                        enabled: game-box.current-value != "";
+                                        clicked => {
+                                            root.priority-add(game-box.current-value);
+                                        }
+                                    }
+                                    MButton {
+                                        kind: 2;
+                                        text: "В исключения";
+                                        enabled: game-box.current-value != "";
+                                        clicked => {
+                                            root.exclude-add(game-box.current-value);
+                                        }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    manual-game := LineEdit {
+                                        horizontal-stretch: 1;
+                                        placeholder-text: "Игра, которой ещё нет в списке (например, Rust)";
+                                        accepted => {
+                                            if (self.text.character-count > 0) {
+                                                root.priority-add(self.text);
+                                                self.text = "";
+                                            }
+                                        }
+                                    }
+                                    MButton {
+                                        kind: 1;
+                                        text: "Добавить вручную";
+                                        has-icon: true;
+                                        icon: @image-url("icons/add.svg");
+                                        enabled: manual-game.text != "";
+                                        clicked => {
+                                            root.priority-add(manual-game.text);
+                                            manual-game.text = "";
+                                        }
+                                    }
+                                }
+                                Text {
+                                    text: "Название должно совпадать с названием игры на Twitch. Как только появится кампания по этой игре, майнер начнёт её добывать (список кампаний обновляется не реже раза в час).";
+                                    wrap: word-wrap;
+                                    font-size: Theme.label-m;
+                                    color: Theme.on-surface-variant;
+                                }
+                                Text {
+                                    text: "Приоритет";
+                                    font-weight: 700;
+                                    color: Theme.on-surface;
+                                }
+                                ListEditor {
+                                    items: root.priority;
+                                    empty-text: "Список пуст — выберите игру выше и нажмите «В приоритет».";
+                                    move(a, b) => {
+                                        root.priority-move(a, b);
+                                    }
+                                    remove(i) => {
+                                        root.priority-remove(i);
+                                    }
+                                }
+                                Text {
+                                    text: "Исключения";
+                                    font-weight: 700;
+                                    color: Theme.on-surface;
+                                }
+                                ListEditor {
+                                    items: root.exclude;
+                                    movable: false;
+                                    empty-text: "Нет исключённых игр.";
+                                    remove(i) => {
+                                        root.exclude-remove(i);
+                                    }
+                                }
+                            }
+                        }
+
+                        Card {
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 12px;
+                                SectionTitle {
+                                    text: "ВНЕШНИЙ ВИД";
+                                }
+                                Segmented {
+                                    options: ["Системная", "Светлая", "Тёмная"];
+                                    selected: root.theme-mode;
+                                    changed(i) => {
+                                        root.theme-mode = i;
+                                        root.settings-changed();
+                                    }
+                                }
+                            }
+                        }
+
+                        Card {
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 12px;
+                                SectionTitle {
+                                    text: "СЕТЬ";
+                                }
+                                Text {
+                                    text: "Прокси для HTTP-запросов (http://, https:// или socks5://). Вебсокеты подключаются напрямую.";
+                                    font-size: Theme.label-m;
+                                    color: Theme.on-surface-variant;
+                                    wrap: word-wrap;
+                                }
+                                LineEdit {
+                                    placeholder-text: "socks5://127.0.0.1:1080";
+                                    text <=> root.proxy;
+                                    edited => {
+                                        root.settings-changed();
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 16px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        horizontal-stretch: 1;
+                                        Text {
+                                            text: "Качество соединения";
+                                            font-size: Theme.body-l;
+                                            color: Theme.on-surface;
+                                        }
+                                        Text {
+                                            text: "Множитель таймаутов: 1 — быстрое соединение, 6 — очень медленное.";
+                                            font-size: Theme.label-m;
+                                            color: Theme.on-surface-variant;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                    SpinBox {
+                                        width: 120px;
+                                        minimum: 1;
+                                        maximum: 6;
+                                        value <=> root.connection-quality;
+                                        edited => {
+                                            root.settings-changed();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if root.tray-available: Card {
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 4px;
+                                SectionTitle {
+                                    text: "СИСТЕМА";
+                                }
+                                SwitchRow {
+                                    title: "Запускать при входе в Windows";
+                                    subtitle: "Майнер стартует свёрнутым в трей (общая настройка для Twitch и Kick).";
+                                    checked <=> root.autostart;
+                                    toggled(v) => {
+                                        root.autostart-changed(v);
+                                    }
+                                }
+                                HorizontalLayout {
+                                    alignment: start;
+                                    padding-top: 6px;
+                                    MButton {
+                                        kind: 1;
+                                        text: "Свернуть в трей";
+                                        has-icon: true;
+                                        icon: @image-url("icons/totray.svg");
+                                        clicked => {
+                                            root.to-tray();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Card {
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 4px;
+                                SectionTitle {
+                                    text: "ПРОЧЕЕ";
+                                }
+                                SwitchRow {
+                                    title: "Уведомления о получении дропов";
+                                    checked <=> root.notifications;
+                                    toggled => {
+                                        root.settings-changed();
+                                    }
+                                }
+                                if !Theme.kick: SwitchRow {
+                                    title: "Добывать значки и эмоции";
+                                    subtitle: "Кампании, где наградой являются только значки или смайлы Twitch.";
+                                    checked <=> root.badges-emotes;
+                                    toggled => {
+                                        root.settings-changed();
+                                    }
+                                }
+                                if !Theme.kick: SwitchRow {
+                                    title: "Проверять доступность дропов на канале";
+                                    subtitle: "Дополнительные запросы для каналов из ACL. Медленнее, но точнее.";
+                                    checked <=> root.available-drops-check;
+                                    toggled => {
+                                        root.settings-changed();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ======================= LOG PAGE =======================
+                if root.page == 3: Card {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        padding: 12px;
+                        ListView {
+                            for line in root.log-lines: Text {
+                                text: line;
+                                wrap: word-wrap;
+                                font-family: "Consolas";
+                                font-size: 13px;
+                                color: Theme.on-surface;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // invisible resize borders (the window has no system frame)
+    if !root.is-maximized: Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        background: transparent;
+    }
+    if !root.is-maximized: ResizeEdge { x: 8px; y: 0; width: root.width - 16px; height: 5px; dir: 0; cursor: MouseCursor.ns-resize; drag(d) => { root.resize-drag(d); } }
+    if !root.is-maximized: ResizeEdge { x: 8px; y: root.height - 5px; width: root.width - 16px; height: 5px; dir: 1; cursor: MouseCursor.ns-resize; drag(d) => { root.resize-drag(d); } }
+    if !root.is-maximized: ResizeEdge { x: root.width - 5px; y: 8px; width: 5px; height: root.height - 16px; dir: 2; cursor: MouseCursor.ew-resize; drag(d) => { root.resize-drag(d); } }
+    if !root.is-maximized: ResizeEdge { x: 0; y: 8px; width: 5px; height: root.height - 16px; dir: 3; cursor: MouseCursor.ew-resize; drag(d) => { root.resize-drag(d); } }
+    if !root.is-maximized: ResizeEdge { x: root.width - 8px; y: 0; width: 8px; height: 8px; dir: 4; cursor: MouseCursor.nesw-resize; drag(d) => { root.resize-drag(d); } }
+    if !root.is-maximized: ResizeEdge { x: 0; y: 0; width: 8px; height: 8px; dir: 5; cursor: MouseCursor.nwse-resize; drag(d) => { root.resize-drag(d); } }
+    if !root.is-maximized: ResizeEdge { x: root.width - 8px; y: root.height - 8px; width: 8px; height: 8px; dir: 6; cursor: MouseCursor.nwse-resize; drag(d) => { root.resize-drag(d); } }
+    if !root.is-maximized: ResizeEdge { x: 0; y: root.height - 8px; width: 8px; height: 8px; dir: 7; cursor: MouseCursor.nesw-resize; drag(d) => { root.resize-drag(d); } }
+}

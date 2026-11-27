@@ -1,0 +1,10 @@
+Drops Miner для Linux
+=====================
+1. Распакуй архив:      unzip DropsMiner-linux.zip -d drops-miner && cd drops-miner
+2. Запусти сборку:      bash build-appimage.sh
+   (попросит sudo для установки пакетов, первая сборка 5-15 минут)
+3. Запускай:            ./DropsMiner-x86_64.AppImage
+   Если AppImage не стартует:  chmod +x DropsMiner-x86_64.AppImage
+
+Данные и настройки: папка data рядом с DropsMiner-x86_64.AppImage
+Иконка в трее работает на KDE/XFCE/Cinnamon; в GNOME нужно расширение "AppIndicator".

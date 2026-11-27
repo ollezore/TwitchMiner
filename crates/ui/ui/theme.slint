@@ -1,0 +1,74 @@
+// Material 3 tonal palette, derived from the platform brand color.
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    // 0 = Twitch, 1 = Kick
+    in property <int> platform: 0;
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    out property <bool> kick: platform == 1;
+
+    // --- primary ---------------------------------------------------------
+    out property <color> primary: kick
+        ? (dark ? #6ee83a : #2a7a10)
+        : (dark ? #cfbdff : #6f3fd1);
+    out property <color> on-primary: kick
+        ? (dark ? #0c3900 : #ffffff)
+        : (dark ? #3a0d93 : #ffffff);
+    out property <color> primary-container: kick
+        ? (dark ? #1d5200 : #b9f59a)
+        : (dark ? #522ab4 : #e9ddff);
+    out property <color> on-primary-container: kick
+        ? (dark ? #b9f59a : #062100)
+        : (dark ? #e9ddff : #22005d);
+
+    // --- secondary / tertiary -------------------------------------------
+    out property <color> secondary-container: kick
+        ? (dark ? #3a4b32 : #d8e7cb)
+        : (dark ? #4a4458 : #e8def8);
+    out property <color> on-secondary-container: kick
+        ? (dark ? #d8e7cb : #131f0d)
+        : (dark ? #e8def8 : #1d192b);
+    out property <color> tertiary-container: dark ? #633b48 : #ffd8e4;
+    out property <color> on-tertiary-container: dark ? #ffd8e4 : #31111d;
+
+    // --- surfaces ----------------------------------------------------------
+    out property <color> surface: kick
+        ? (dark ? #11140f : #f8fbf1)
+        : (dark ? #141218 : #fdf7ff);
+    out property <color> surface-container-low: kick
+        ? (dark ? #191d17 : #f2f5eb)
+        : (dark ? #1d1b20 : #f7f2fa);
+    out property <color> surface-container: kick
+        ? (dark ? #1d211b : #ecefe5)
+        : (dark ? #211f26 : #f3edf7);
+    out property <color> surface-container-high: kick
+        ? (dark ? #272b25 : #e6e9e0)
+        : (dark ? #2b2930 : #ece6f0);
+    out property <color> surface-container-highest: kick
+        ? (dark ? #32362f : #e1e4da)
+        : (dark ? #36343b : #e6e0e9);
+    out property <color> on-surface: dark ? #e6e1e5 : #1c1b1f;
+    out property <color> on-surface-variant: dark ? #cac4d0 : #49454f;
+    out property <color> outline: dark ? #938f99 : #79747e;
+    out property <color> outline-variant: dark ? #49454f : #cac4d0;
+
+    // --- status colors ------------------------------------------------------
+    out property <color> success: dark ? #7ddc7a : #1b7d2a;
+    out property <color> warning: dark ? #ffb95c : #8a5100;
+    out property <color> error: dark ? #ffb4ab : #ba1a1a;
+    out property <color> error-container: dark ? #93000a : #ffdad6;
+    out property <color> on-error-container: dark ? #ffdad6 : #410002;
+
+    // --- shape & type -------------------------------------------------------
+    out property <length> radius-s: 8px;
+    out property <length> radius-m: 12px;
+    out property <length> radius-l: 16px;
+    out property <length> radius-xl: 28px;
+
+    out property <length> title-l: 22px;
+    out property <length> title-m: 16px;
+    out property <length> body-l: 15px;
+    out property <length> body-m: 14px;
+    out property <length> label-m: 12px;
+    out property <length> label-s: 11px;
+}

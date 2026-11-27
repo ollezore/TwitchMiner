@@ -1,0 +1,13 @@
+target/
+*.png
+settings.json
+auth.json
+session.json
+log.txt
+cache/
+dist/
+settings-*.json
+*.zip
+graphify-out/
+.claude/
+CLAUDE.md
