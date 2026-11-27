@@ -1401,7 +1401,7 @@ dependencies = [
 
 [[package]]
 name = "drops-miner"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "drops-miner-login",
@@ -1413,7 +1413,7 @@ dependencies = [
 
 [[package]]
 name = "drops-miner-login"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "tao",
@@ -3291,7 +3291,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "kick-miner"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3593,7 +3593,7 @@ dependencies = [
 
 [[package]]
 name = "miner-common"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "fastrand",
@@ -3607,7 +3607,7 @@ dependencies = [
 
 [[package]]
 name = "miner-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "arboard",
@@ -6547,7 +6547,7 @@ dependencies = [
 
 [[package]]
 name = "twitch-miner"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "chrono",
