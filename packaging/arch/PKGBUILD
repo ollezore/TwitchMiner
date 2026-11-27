@@ -16,7 +16,7 @@ options=('!lto' '!debug')
 build() {
   cd "$startdir/../.."
   export CARGO_TARGET_DIR="$srcdir/target"
-  cargo build --release --locked -p drops-miner -p drops-miner-login
+  cargo build --release -p drops-miner -p drops-miner-login
 }
 
 package() {
